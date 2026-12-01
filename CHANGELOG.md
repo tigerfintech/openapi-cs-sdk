@@ -1,3 +1,13 @@
+## 1.2.11 (2026-12-01)
+
+### New
+
+- `OrderTransactionsModel` 新增 `SinceDate` / `ToDate`（`yyyyMMdd`）日期过滤。
+
+### Deprecated
+
+- `OrderTransactionsModel` 的 `StartDate` / `EndDate` 标记为废弃，后续版本将删除，请改用 `SinceDate` / `ToDate`。
+
 ## 1.2.10 (2026-11-26)
 
 ### New
