@@ -33,6 +33,7 @@ var config = new TigerConfig
 
 // Query real-time quote
 var quoteClient = new QuoteClient(config);
+// quote_real_time uses QuoteSymbolModel; IncludeOvernight requests the optional overnight snapshot.
 var model   = new QuoteSymbolModel { Symbols = new List<string> { "AAPL" }, IncludeOvernight = true };
 var request = new TigerRequest<QuoteRealTimeQuoteResponse>
 {
@@ -95,6 +96,7 @@ var config = new TigerConfig
 
 // 查询实时行情
 var quoteClient = new QuoteClient(config);
+// quote_real_time 使用 QuoteSymbolModel；IncludeOvernight 可选取夜盘快照。
 var model   = new QuoteSymbolModel { Symbols = new List<string> { "AAPL" }, IncludeOvernight = true };
 var request = new TigerRequest<QuoteRealTimeQuoteResponse>
 {
