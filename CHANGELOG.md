@@ -1,8 +1,18 @@
-## 1.2.11 (2026-12-06)
+## 1.2.12 (2026-12-06)
 
 ### New
 
 - 股票实时行情支持通过可选 `IncludeOvernight` 获取美股夜盘数据，结果新增可选的 `OvernightTrading` 快照。
+
+## 1.2.11 (2026-12-01)
+
+### New
+
+- `OrderTransactionsModel` 新增 `SinceDate` / `ToDate`（`yyyyMMdd`）日期过滤。
+
+### Deprecated
+
+- `OrderTransactionsModel` 的 `StartDate` / `EndDate` 标记为废弃，后续版本将删除，请改用 `SinceDate` / `ToDate`。
 
 ## 1.2.10 (2026-11-26)
 

@@ -25,13 +25,21 @@ namespace TigerOpenAPI.Trade.Model
     [JsonProperty(PropertyName = "expiry")]
     public string? Expiry { get; set; }
 
-    /// <summary>Query start date. Leave unset (null) to skip this bound.</summary>
-    [JsonProperty(PropertyName = "start_date", NullValueHandling = NullValueHandling.Ignore)]
+    /// <summary>Deprecated: will be removed in a future version. Use SinceDate instead.</summary>
+    [JsonProperty(PropertyName = "start_date", NullValueHandling = NullValueHandling.Ignore), Obsolete("Use SinceDate instead")]
     public long? StartDate { get; set; }
 
-    /// <summary>Query end date. Leave unset (null) to skip this bound.</summary>
-    [JsonProperty(PropertyName = "end_date", NullValueHandling = NullValueHandling.Ignore)]
+    /// <summary>Deprecated: will be removed in a future version. Use ToDate instead.</summary>
+    [JsonProperty(PropertyName = "end_date", NullValueHandling = NullValueHandling.Ignore), Obsolete("Use ToDate instead")]
     public long? EndDate { get; set; }
+
+    /// <summary>Query start date, format yyyyMMdd.</summary>
+    [JsonProperty(PropertyName = "since_date", NullValueHandling = NullValueHandling.Ignore)]
+    public string? SinceDate { get; set; }
+
+    /// <summary>Query end date, format yyyyMMdd.</summary>
+    [JsonProperty(PropertyName = "to_date", NullValueHandling = NullValueHandling.Ignore)]
+    public string? ToDate { get; set; }
 
     [JsonProperty(PropertyName = "limit")]
     public Int32 Limit { get; set; } = 20;
