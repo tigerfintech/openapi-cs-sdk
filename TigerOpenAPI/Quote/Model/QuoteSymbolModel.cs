@@ -21,6 +21,10 @@ namespace TigerOpenAPI.Quote.Model
     [JsonProperty(PropertyName = "include_hour_trading")]
     public Boolean IncludeHourTrading { get; set; }
 
+    // Optional for quote_real_time: null keeps the server default.
+    [JsonProperty(PropertyName = "include_overnight", NullValueHandling = NullValueHandling.Ignore)]
+    public Boolean? IncludeOvernight { get; set; }
+
     [JsonProperty(PropertyName = "trade_session")]
     public string TradeSession { get; set; }
 

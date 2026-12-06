@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using NUnit.Framework;
 using TigerOpenAPI.Common;
 using TigerOpenAPI.Common.Enum;
+using TigerOpenAPI.Quote.Model;
 using TigerOpenAPI.Quote.Response;
 
 namespace TigerOpenAPI.Tests.Unit
@@ -40,6 +41,30 @@ namespace TigerOpenAPI.Tests.Unit
       Assert.That(item.Volume, Is.EqualTo(1000000));
       Assert.That(item.Amount, Is.EqualTo(123456.78));
       Assert.That(item.Status, Is.EqualTo(StockStatus.NORMAL));
+      Assert.That(item.OvernightTrading, Is.Null);
+    }
+
+    [Test]
+    public void QuoteRealTimeQuote_OptionalOvernightWireAndSnapshot()
+    {
+      var model = new QuoteSymbolModel { Symbols = new List<string> { "AAPL" } };
+      var omitted = JsonConvert.SerializeObject(model, TigerClient.JsonSet);
+      Assert.That(omitted, Does.Not.Contain("include_overnight"));
+      model.IncludeOvernight = false;
+      Assert.That(JsonConvert.SerializeObject(model, TigerClient.JsonSet), Does.Contain("\"include_overnight\":false"));
+      model.IncludeOvernight = true;
+      Assert.That(JsonConvert.SerializeObject(model, TigerClient.JsonSet), Does.Contain("\"include_overnight\":true"));
+
+      const string json = "{\"code\":0,\"data\":[{\"symbol\":\"AAPL\",\"bidPrice\":150," +
+          "\"overnightTrading\":{\"latestPrice\":152.5,\"volume\":0,\"tradingStatus\":5}}]}";
+      var response = JsonConvert.DeserializeObject<QuoteRealTimeQuoteResponse>(json, TigerClient.JsonSet)!;
+      var item = response.Data[0];
+      Assert.That(item.OvernightTrading, Is.Not.Null);
+      var overnight = item.OvernightTrading!;
+      Assert.That(overnight.LatestPrice, Is.EqualTo(152.5));
+      Assert.That(overnight.Volume, Is.EqualTo(0));
+      Assert.That(overnight.TradingStatus, Is.EqualTo(5));
+      Assert.That(item.BidPrice, Is.EqualTo(150));
     }
 
     [Test]

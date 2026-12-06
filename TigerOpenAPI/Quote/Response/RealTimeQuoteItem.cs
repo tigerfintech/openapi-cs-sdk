@@ -46,5 +46,8 @@ namespace TigerOpenAPI.Quote.Response
     [JsonProperty(PropertyName = "hourTrading")]
     public HourTrading HourTrading { get; set; }
 
+    [JsonProperty(PropertyName = "overnightTrading")]
+    public OvernightTrading? OvernightTrading { get; set; }
+
   }
 }
