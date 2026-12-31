@@ -1568,5 +1568,130 @@ namespace TigerOpenAPI.Tests.Integration
           $"modify_order returned an unrecognised error: code={resp.Code} msg={msg}. " +
           "Expected an order-related business error for a non-existent / non-modifiable id.");
     }
+
+    // =====================================================================
+    // Conditional Order — end to end
+    // Places a BUY LMT at SafeBuyPrice whose trigger (PRICE GT 999999) can
+    // never be satisfied, so the conditional order stays pending and never
+    // fills. Then queries it back, modifies it (a modify without conditions
+    // is treated as an unconditional order, so the conditions are re-sent),
+    // and cancels it. Creation, query, modify and cancel are the parts of the
+    // conditional-order feature that only a live round trip can verify.
+    // =====================================================================
+    [Test]
+    public void ConditionalOrder_CreateQueryModifyCancel_Succeeds()
+    {
+      if (Environment.GetEnvironmentVariable("TIGER_CONDITIONAL_WRITE_API") != "true")
+        Assert.Ignore("conditional writes require TIGER_CONDITIONAL_WRITE_API=true");
+      const string context = "ConditionalOrder AAPL";
+      var contract = FetchStockContract("AAPL");
+      if (contract == null) Assert.Ignore($"{context} — contract unavailable (permission)");
+
+      List<OrderConditionModel> Conditions(string value) => new List<OrderConditionModel>
+      {
+        new OrderConditionModel
+        {
+          Id = 1,
+          Type = "PRICE",
+          Value = value,
+          Operator = "GT",
+          Conjunction = "AND"
+        }
+      };
+
+      var placeModel = PlaceOrderModel.BuildLimitOrder(
+          _account, contract, ActionType.BUY, quantity: 1, limitPrice: SafeBuyPrice);
+      placeModel.Conditions = Conditions("999999.0000");
+      placeModel.TriggerCount = 1;
+
+      long orderId;
+      var placeReq = new TigerRequest<PlaceOrderResponse>
+      {
+        ApiMethodName = TradeApiService.PLACE_ORDER,
+        ModelValue = placeModel
+      };
+      var placeResp = _client!.Execute(placeReq);
+      Assert.That(placeResp, Is.Not.Null,
+          $"{context} — place_order response must not be null");
+      if (!placeResp!.IsSuccess())
+      {
+        if (ShouldSkip(placeResp.Message, context))
+        {
+          TestContext.Progress.WriteLine($"{context} — skipped at place: {placeResp.Message}");
+          return;
+        }
+        Assert.Fail($"{context} — place_order failed; {DumpContext(TradeApiService.PLACE_ORDER, placeModel, placeResp)}");
+        return;
+      }
+      Assert.That(placeResp.Data, Is.Not.Null, $"{context} — place_order data must not be null");
+      orderId = placeResp.Data!.Id;
+      Assert.That(orderId, Is.GreaterThan(0), $"{context} — place_order id must be > 0");
+
+      try
+      {
+        void AssertCondition(decimal expectedValue)
+        {
+          var queryReq = new TigerRequest<SingleOrderResponse>
+          {
+            ApiMethodName = TradeApiService.ORDERS,
+            ModelValue = new QueryOrderModel { Account = _account, Id = orderId }
+          };
+          var queryResp = _client!.Execute(queryReq);
+          Assert.That(queryResp, Is.Not.Null, $"{context} — orders(query) response must not be null");
+          Assert.That(queryResp!.IsSuccess(), Is.True,
+              $"{context} — orders(query) failed; {DumpContext(TradeApiService.ORDERS, queryReq.ModelValue, queryResp)}");
+          var conditions = queryResp.Data?.Conditions;
+          Assert.That(conditions, Has.Count.EqualTo(1), $"{context} — expected one condition");
+          var condition = conditions![0];
+          Assert.That(condition.Id, Is.EqualTo(1));
+          Assert.That(condition.Type, Is.EqualTo("PRICE"));
+          Assert.That(decimal.Parse(condition.Value!, System.Globalization.CultureInfo.InvariantCulture),
+              Is.EqualTo(expectedValue));
+        }
+
+        AssertCondition(999999m);
+
+        var modifyModel = new ModifyOrderModel
+        {
+          Account = _account,
+          Id = orderId,
+          OrderType = OrderType.LMT,
+          TotalQuantity = 1,
+          LimitPrice = SafeBuyPrice,
+          Conditions = Conditions("888888.0000")
+        };
+        var modifyReq = new TigerRequest<PlaceOrderResponse>
+        {
+          ApiMethodName = TradeApiService.MODIFY_ORDER,
+          ModelValue = modifyModel
+        };
+        var modifyResp = _client!.Execute(modifyReq);
+        Assert.That(modifyResp, Is.Not.Null, $"{context} — modify_order response must not be null");
+        string modifyMsg = modifyResp!.Message ?? string.Empty;
+        if (MatchesAny(modifyMsg, TerminalOrderMarkers))
+        {
+          TestContext.Progress.WriteLine($"{context} — modify tolerated (order reached terminal state): {modifyMsg}");
+        }
+        else if (MatchesAny(modifyMsg, RateLimitMarkers))
+        {
+          TestContext.Progress.WriteLine($"{context} — modify throttled (account rate limit): {modifyMsg}");
+        }
+        else if (IsPermissionError(modifyMsg))
+        {
+          TestContext.Progress.WriteLine($"{context} — modify rejected at permission boundary: {modifyMsg}");
+        }
+        else
+        {
+          Assert.That(modifyResp.IsSuccess(), Is.True,
+              $"{context} — modify_order failed; {DumpContext(TradeApiService.MODIFY_ORDER, modifyModel, modifyResp)}");
+          Assert.That(modifyResp.Data?.Id, Is.EqualTo(orderId));
+          AssertCondition(888888m);
+        }
+      }
+      finally
+      {
+        CancelPlacedOrder(orderId, context);
+      }
+    }
   }
 }

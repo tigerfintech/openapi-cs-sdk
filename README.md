@@ -201,6 +201,16 @@ Prefer a synchronous or lower-level call? Build the request yourself with
 `NewsApiService.NEWS_STOCK_LIST` / `NEWS_HIGHLIGHT_LIST`, the models in
 `TigerOpenAPI.News.Model` and `newsClient.Execute(request)`.
 
+### Conditional orders and MOO/MOC
+
+Supply `Conditions` explicitly. Set `TriggerCount` on creation and its preview when needed;
+`ModifyOrderModel` does not carry the trigger count. OCA and attached-order helpers do not generate
+conditions for legs. `PlaceOrderModel.BuildMooOrder` and `BuildMocOrder` default to regular trading
+hours for eligible US STK/FCN orders. Availability is session-dependent and excludes paper trading.
+
+The existing integration suite has one ordinary conditional BUY limit-order round trip,
+including verification of a changed trigger price.
+
 ### API Reference
 
 | Class | Description |

@@ -12,6 +12,10 @@ namespace TigerOpenAPI.Trade.Response
   {
     [JsonProperty(PropertyName = "contractId")]
     public Int32 ContractId { get; set; }
+    [JsonProperty(PropertyName = "conditionalOrderSupported", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ConditionalOrderSupported { get; set; }
+    [JsonProperty(PropertyName = "availableConditionalOrderTypes", NullValueHandling = NullValueHandling.Ignore)]
+    public List<string>? AvailableConditionalOrderTypes { get; set; }
     [JsonProperty(PropertyName = "identifier")]
     public string Identifier { get; set; }
     [JsonProperty(PropertyName = "symbol")]

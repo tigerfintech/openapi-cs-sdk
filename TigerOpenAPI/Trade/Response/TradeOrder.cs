@@ -101,6 +101,15 @@ namespace TigerOpenAPI.Trade.Response
     [JsonProperty(PropertyName = "triggerStatus")]
     public string TriggerStatus { get; set; }
 
+    [JsonProperty(PropertyName = "conditions")]
+    public List<OrderCondition>? Conditions { get; set; }
+
+    /// <summary>
+    /// 触发次数，可选，由交易系统返回
+    /// </summary>
+    [JsonProperty(PropertyName = "triggerCount")]
+    public int? TriggerCount { get; set; }
+
     [JsonProperty(PropertyName = "openTime")]
     public Int64 OpenTime { get; set; }
     [JsonProperty(PropertyName = "updateTime")]

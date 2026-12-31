@@ -603,11 +603,8 @@ namespace TigerOpenAPI.Tests.Unit
           160.0, TimeInForce.DAY, true,
           140.0, TimeInForce.GTC, false);
 
-      // OCA container itself has two children (OcaOrders is a private property)
-      var ocaProp = typeof(PlaceOrderModel).GetProperty("OcaOrders",
-          System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-      Assert.That(ocaProp, Is.Not.Null);
-      var list = (List<PlaceOrderModel>?)ocaProp!.GetValue(o);
+      // OCA container itself has two independently configurable members.
+      var list = o.OcaOrders;
       Assert.That(list, Is.Not.Null);
       Assert.That(list!.Count, Is.EqualTo(2));
 
@@ -632,9 +629,7 @@ namespace TigerOpenAPI.Tests.Unit
           160.0, TimeInForce.DAY, true,
           140.0, TimeInForce.DAY, false, stopLossLimitPrice: 138.0);
 
-      var ocaProp = typeof(PlaceOrderModel).GetProperty("OcaOrders",
-          System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-      var list = (List<PlaceOrderModel>?)ocaProp!.GetValue(o);
+      var list = o.OcaOrders;
       Assert.That(list, Is.Not.Null);
       var stop = list![1];
       Assert.That(stop.OrderType, Is.EqualTo(OrderType.STP_LMT));

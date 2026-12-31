@@ -103,7 +103,17 @@ namespace TigerOpenAPI.Trade.Model
      * Allow pre-market and after-hours trading. default is true
      */
     [JsonProperty(PropertyName = "outside_rth")]
-    public Boolean OutsideRth { get; set; } = true;
+    public virtual Boolean OutsideRth { get; set; } = true;
+
+    private sealed class AuctionOrderModel : PlaceOrderModel
+    {
+      [JsonProperty(PropertyName = "outside_rth", DefaultValueHandling = DefaultValueHandling.Include)]
+      public override Boolean OutsideRth
+      {
+        get => base.OutsideRth;
+        set => base.OutsideRth = value;
+      }
+    }
 
     private TradeSession legacyTradingSessionType;
 
@@ -163,6 +173,13 @@ namespace TigerOpenAPI.Trade.Model
       OrderTradingSessionType = session;
       return this;
     }
+
+    /// <summary>Explicit trigger count for creation and creation preview. No default is supplied.</summary>
+    [JsonProperty(PropertyName = "trigger_count", NullValueHandling = NullValueHandling.Ignore)]
+    public int? TriggerCount { get; set; }
+
+    [JsonProperty(PropertyName = "conditions", NullValueHandling = NullValueHandling.Ignore)]
+    public List<OrderConditionModel>? Conditions { get; set; }
 
     [JsonProperty(PropertyName = "exchange")]
     public string Exchange { get; set; }
@@ -262,11 +279,9 @@ namespace TigerOpenAPI.Trade.Model
     [JsonProperty(PropertyName = "contract_legs")]
     private List<ContractLeg> ContractLegs { get; set; }
 
-    /**
-     * OCA BRACKETS order
-     */
-    [JsonProperty(PropertyName = "oca_orders")]
-    private List<PlaceOrderModel> OcaOrders { get; set; }
+    /// <summary>Independently configurable OCA members; null for a regular order.</summary>
+    [JsonProperty(PropertyName = "oca_orders", NullValueHandling = NullValueHandling.Ignore)]
+    public List<PlaceOrderModel>? OcaOrders { get; set; }
 
     public PlaceOrderModel() : base()
     {
@@ -291,6 +306,30 @@ namespace TigerOpenAPI.Trade.Model
       PlaceOrderModel tradeOrderModel = BuildTradeOrderModel(account, contract, action, quantity, totalQuantityScale);
       tradeOrderModel.OrderType = OrderType.MKT;
       return tradeOrderModel;
+    }
+
+    public static PlaceOrderModel BuildMooOrder(string account, ContractItem contract,
+        ActionType action, Int64 quantity, Int32 totalQuantityScale = 0)
+    {
+      return BuildAuctionOrder(account, contract, action, quantity, totalQuantityScale, OrderType.MOO);
+    }
+
+    public static PlaceOrderModel BuildMocOrder(string account, ContractItem contract,
+        ActionType action, Int64 quantity, Int32 totalQuantityScale = 0)
+    {
+      return BuildAuctionOrder(account, contract, action, quantity, totalQuantityScale, OrderType.MOC);
+    }
+
+    private static PlaceOrderModel BuildAuctionOrder(string account, ContractItem contract,
+        ActionType action, Int64 quantity, Int32 totalQuantityScale, OrderType orderType)
+    {
+      PlaceOrderModel model = BuildTradeOrderModel(
+          new AuctionOrderModel(), account, contract, action, quantity, totalQuantityScale);
+      model.OrderType = orderType;
+      model.TimeInForce = TimeInForce.DAY;
+      model.OrderTradingSessionType = OrderSessionType.RTH;
+      model.OutsideRth = false;
+      return model;
     }
 
     public static PlaceOrderModel BuildAmountOrder(string account, ContractItem contract,
@@ -359,12 +398,17 @@ namespace TigerOpenAPI.Trade.Model
     public static PlaceOrderModel BuildTradeOrderModel(string account, ContractItem contract,
       ActionType action, Int64? quantity, Int32 totalQuantityScale = 0)
     {
+      return BuildTradeOrderModel(new PlaceOrderModel(), account, contract, action, quantity, totalQuantityScale);
+    }
+
+    private static PlaceOrderModel BuildTradeOrderModel(PlaceOrderModel model, string account,
+      ContractItem contract, ActionType action, Int64? quantity, Int32 totalQuantityScale)
+    {
       if (contract == null)
       {
         throw new ArgumentNullException("parameter 'contract' is null");
       }
 
-      PlaceOrderModel model = new PlaceOrderModel();
       model.Account = account;
       model.Action = action;
       model.TotalQuantity = quantity;
@@ -617,4 +661,3 @@ namespace TigerOpenAPI.Trade.Model
     }
   }
 }
-
