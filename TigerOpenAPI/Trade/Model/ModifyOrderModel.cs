@@ -14,6 +14,10 @@ namespace TigerOpenAPI.Trade.Model
      Newtonsoft.Json.JsonConverter(typeof(StringEnumConverter))]
     public OrderType? OrderType { get; set; }
 
+    /// <summary>Only conditions explicitly supplied by the caller are sent.</summary>
+    [JsonProperty(PropertyName = "conditions", NullValueHandling = NullValueHandling.Ignore)]
+    public List<OrderConditionModel>? Conditions { get; set; }
+
     [JsonProperty(PropertyName = "total_quantity")]
     public Int64? TotalQuantity { get; set; }
     [JsonProperty(PropertyName = "total_quantity_scale")]

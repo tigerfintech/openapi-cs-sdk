@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using TigerOpenAPI.Common;
 using TigerOpenAPI.Common.Enum;
 using TigerOpenAPI.Model;
 using TigerOpenAPI.Trade.Response;
+using TigerOpenAPI.Trade.Model;
 
 namespace TigerOpenAPI.Tests.Unit
 {
@@ -124,6 +126,96 @@ namespace TigerOpenAPI.Tests.Unit
       var resp = JsonConvert.DeserializeObject<PlaceOrderResponse>(json, TigerClient.JsonSet);
       Assert.That(resp.IsSuccess(), Is.False);
       Assert.That(resp.Code, Is.EqualTo(1100));
+    }
+
+    private const string ConditionOrderJson = @"{""id"":42,""symbol"":""AAPL"",""secType"":""STK"",
+      ""orderType"":""MOO"",""triggerStatus"":""PENDING"",""triggerCount"":2,""tradingSessionType"":""RTH"",
+      ""conditions"":[
+        {""id"":1,""type"":""PRICE"",""value"":""100.0000"",""operator"":""GE"",""conjunction"":""AND"",
+          ""contractId"":9007199254740993,""tradingSessionType"":""PRE_RTH_POST"",
+          ""contractInfo"":{""secType"":""OPT"",""symbol"":""MSFT"",""expiry"":""20261218"",""strike"":""100.0000"",
+            ""market"":""US"",""right"":""CALL"",""contractMajorDescription"":""微软期权"",""contractExtraDescription"":""""}},
+        {""id"":2,""type"":""ASK_PRICE"",""value"":""99.0000"",""operator"":""LT"",
+          ""contractId"":9223372036854775807,""tradingSessionType"":""OVERNIGHT""},
+        {""id"":2,""type"":""BID_PRICE"",""value"":""101.0000"",""operator"":""EQ"",""conjunction"":""OR"",
+          ""contractId"":2147483648,""tradingSessionType"":""HK_AUC_CTS"",""contractInfo"":null}]}";
+
+    private static void AssertConditionOrder(TradeOrder order)
+    {
+      var expected = JObject.Parse(ConditionOrderJson);
+      var actual = JObject.Parse(JsonConvert.SerializeObject(order, TigerClient.JsonSet));
+      // JsonSet omits null references, including both existing legs and new contractInfo.
+      ((JObject)expected["conditions"]![2]!).Property("contractInfo")!.Remove();
+      Assert.That(JToken.DeepEquals(actual["conditions"], expected["conditions"]), Is.True, actual.ToString());
+      Assert.That(order.Symbol, Is.EqualTo("AAPL"));
+      Assert.That(order.OrderType, Is.EqualTo("MOO"));
+      Assert.That(order.TriggerStatus, Is.EqualTo("PENDING"));
+      Assert.That(order.TriggerCount, Is.EqualTo(2));
+      Assert.That(order.TradingSessionType, Is.EqualTo("RTH"));
+      Assert.That(order.Conditions!.Select(c => c.Id), Is.EqualTo(new long?[] { 1, 2, 2 }));
+      var first = order.Conditions[0];
+      Assert.That(first.ContractId, Is.EqualTo(9007199254740993L));
+      Assert.That(first.Value, Is.EqualTo("100.0000"));
+      Assert.That(first.ContractInfo!.Symbol, Is.EqualTo("MSFT"));
+      var info = (JObject)actual["conditions"]![0]!["contractInfo"]!;
+      Assert.That(info.Count, Is.EqualTo(8));
+      Assert.That(info.Properties().All(p => p.Value.Type == JTokenType.String), Is.True);
+      Assert.That(first.ContractInfo.ContractExtraDescription, Is.EqualTo(string.Empty));
+      Assert.That(order.Conditions[1].ContractInfo, Is.Null);
+      Assert.That(order.Conditions[2].ContractInfo, Is.Null);
+    }
+
+    [Test]
+    public void PlaceOrderResponse_ConditionsRetainAllContractInfoFields()
+    {
+      string json = "{\"code\":0,\"data\":{\"id\":42,\"orders\":[" + ConditionOrderJson + "]}}";
+      var response = JsonConvert.DeserializeObject<PlaceOrderResponse>(json, TigerClient.JsonSet)!;
+      Assert.That(response.IsSuccess(), Is.True);
+      Assert.That(response.Data.Id, Is.EqualTo(42));
+      Assert.That(response.Data.Orders, Has.Count.EqualTo(1));
+      AssertConditionOrder(response.Data.Orders[0]);
+    }
+
+    [Test]
+    public void OrderBatchResponse_ConditionsAndPageTokenRetainOriginalValues()
+    {
+      var response = JsonConvert.DeserializeObject<OrderBatchResponse>(
+          "{\"code\":0,\"data\":{\"nextPageToken\":\"page-2\",\"items\":[" + ConditionOrderJson + "]}}",
+          TigerClient.JsonSet)!;
+      Assert.That(response.IsSuccess(), Is.True);
+      Assert.That(response.Data.NextPageToken, Is.EqualTo("page-2"));
+      AssertConditionOrder(response.Data.Items[0]);
+    }
+
+    [Test]
+    public void QueryConditions_ExplicitlyCopiedToModifyRequestNeverSendContractInfo()
+    {
+      var order = JsonConvert.DeserializeObject<TradeOrder>(ConditionOrderJson, TigerClient.JsonSet)!;
+      var model = new ModifyOrderModel { Account = "ACC1", Id = order.Id,
+        Conditions = order.Conditions!.Select(c => new OrderConditionModel
+        {
+          Id = c.Id, Type = c.Type, Value = c.Value, Operator = c.Operator,
+          Conjunction = c.Conjunction, ContractId = c.ContractId, TradingSessionType = c.TradingSessionType
+        }).ToList() };
+      var request = new TigerRequest<PlaceOrderResponse> { ApiMethodName = Trade.TradeApiService.MODIFY_ORDER, ModelValue = model };
+      var client = new TigerClient(TestSupport.TestClientFactory.CreateOfflineConfig());
+      client.BuildParams(request);
+      var body = JObject.Parse(request.BizContent);
+      var expected = (JArray)JObject.Parse(ConditionOrderJson)["conditions"]!;
+      foreach (JObject condition in expected)
+      {
+        condition.Property("contractInfo")?.Remove();
+        var contractId = condition["contractId"]!;
+        condition.Property("contractId")!.Remove();
+        condition.Add("contract_id", contractId);
+        var session = condition["tradingSessionType"]!;
+        condition.Property("tradingSessionType")!.Remove();
+        condition.Add("trading_session_type", session);
+      }
+      Assert.That(JToken.DeepEquals(body["conditions"], expected), Is.True, request.BizContent);
+      Assert.That(request.BizContent, Does.Not.Contain("contractInfo"));
+      Assert.That(request.BizContent, Does.Not.Contain("contractMajorDescription"));
+      Assert.That(body["trigger_count"], Is.Null);
     }
   }
 }

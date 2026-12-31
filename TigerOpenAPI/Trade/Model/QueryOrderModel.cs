@@ -13,6 +13,9 @@ namespace TigerOpenAPI.Trade.Model
     [JsonProperty(PropertyName = "show_charges")]
     public Boolean IsShowCharges { get; set; }
 
+    [JsonProperty(PropertyName = "is_conditional_order", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? IsConditionalOrder { get; set; }
+
     [JsonProperty(PropertyName = "seg_type"), Newtonsoft.Json.JsonConverter(typeof(StringEnumConverter))]
     public SegmentType SegType { get; set; }
 
